@@ -74,3 +74,96 @@ class RankingAuditTests(unittest.TestCase):
             candidates.write_text("query_id,item_id,score\nq1,b,nan\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "score must be finite"):
                 audit(EXAMPLES / "queries.csv", candidates, [1])
+
+    def test_serving_rank_breaks_score_ties_at_the_top_1_cutoff(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            queries = root / "queries.csv"
+            queries.write_text(
+                "query_id,decision_at,relevant_item_id\n"
+                "q1,2026-01-01T00:00:00Z,target\n",
+                encoding="utf-8",
+            )
+            ranked = root / "ranked.csv"
+            ranked.write_text(
+                "query_id,item_id,score,serving_rank\n"
+                "q1,alpha,1.0,2\nq1,target,1.0,1\n",
+                encoding="utf-8",
+            )
+            without = root / "without_serving_rank.csv"
+            without.write_text(
+                "query_id,item_id,score\nq1,alpha,1.0\nq1,target,1.0\n",
+                encoding="utf-8",
+            )
+            with_rank = audit(queries, ranked, [1])
+            without_rank = audit(queries, without, [1])
+        self.assertEqual(with_rank["all_queries"]["1"]["recall"], 1)
+        self.assertEqual(without_rank["all_queries"]["1"]["recall"], 0)
+
+    def test_serving_rank_can_keep_target_out_of_the_top_1(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            queries = root / "queries.csv"
+            queries.write_text(
+                "query_id,decision_at,relevant_item_id\n"
+                "q1,2026-01-01T00:00:00Z,alpha\n",
+                encoding="utf-8",
+            )
+            ranked = root / "ranked.csv"
+            ranked.write_text(
+                "query_id,item_id,score,serving_rank\n"
+                "q1,alpha,1.0,2\nq1,zeta,1.0,1\n",
+                encoding="utf-8",
+            )
+            without = root / "without_serving_rank.csv"
+            without.write_text(
+                "query_id,item_id,score\nq1,alpha,1.0\nq1,zeta,1.0\n",
+                encoding="utf-8",
+            )
+            with_rank = audit(queries, ranked, [1])
+            without_rank = audit(queries, without, [1])
+        self.assertEqual(with_rank["all_queries"]["1"]["recall"], 0)
+        self.assertEqual(without_rank["all_queries"]["1"]["recall"], 1)
+
+    def test_serving_rank_must_be_positive_and_unique_within_a_query(self):
+        cases = [
+            ("q1,alpha,1.0,0\n", 2, "serving_rank must be a positive integer"),
+            ("q1,alpha,1.0,-1\n", 2, "serving_rank must be a positive integer"),
+            ("q1,alpha,1.0,first\n", 2, "serving_rank must be a positive integer"),
+            ("q1,alpha,1.0,1.5\n", 2, "serving_rank must be a positive integer"),
+            ("q1,alpha,1.0,\n", 2, "serving_rank is missing"),
+            (
+                "q1,alpha,1.0,1\nq1,beta,0.5,1\n",
+                3,
+                "duplicate serving_rank 1 for query 'q1'",
+            ),
+        ]
+        for data, line, message in cases:
+            with self.subTest(message=message, data=data), tempfile.TemporaryDirectory() as directory:
+                candidates = Path(directory) / "candidates.csv"
+                candidates.write_text(
+                    "query_id,item_id,score,serving_rank\n" + data, encoding="utf-8"
+                )
+                with self.assertRaisesRegex(ValueError, message) as caught:
+                    audit(EXAMPLES / "queries.csv", candidates, [1])
+                self.assertIn(f"candidates.csv:{line}", str(caught.exception))
+
+    def test_same_serving_rank_in_different_queries_is_allowed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            queries = root / "queries.csv"
+            queries.write_text(
+                "query_id,decision_at,relevant_item_id\n"
+                "q1,2026-01-01T00:00:00Z,alpha\n"
+                "q2,2026-01-01T00:00:00Z,alpha\n",
+                encoding="utf-8",
+            )
+            candidates = root / "candidates.csv"
+            candidates.write_text(
+                "query_id,item_id,score,serving_rank\n"
+                "q1,alpha,1.0,1\nq1,beta,1.0,2\n"
+                "q2,alpha,1.0,1\nq2,beta,1.0,2\n",
+                encoding="utf-8",
+            )
+            result = audit(queries, candidates, [1])
+        self.assertEqual(result["all_queries"]["1"]["recall"], 1)
