@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ranking-eval-audit"
+version = "0.1.0"
+description = "Audit candidate coverage, single-target ranking metrics, and point-in-time feature availability."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["ranking", "recommender-systems", "information-retrieval", "evaluation", "data-leakage"]
+
+[project.urls]
+Repository = "https://github.com/eihabelradie/ranking-eval-audit"
+Issues = "https://github.com/eihabelradie/ranking-eval-audit/issues"
+
+[project.scripts]
+ranking-eval-audit = "ranking_eval_audit:main"
+
+[tool.setuptools]
+py-modules = ["ranking_eval_audit"]
