@@ -2,12 +2,18 @@
 
 Audit search and recommendation runs on a fixed, independently labeled cohort. Measure what retrieval missed, how each run ranked what it found, and whether the feature data was available at scoring time. Compare two candidate sets against the same judgments before drawing conclusions from an offline win.
 
-Requires Python 3.9 or later. There are no third-party dependencies.
+## Try it in under a minute
+
+Run the bundled synthetic audit with Python 3.9 or later. The example needs no packages or credentials.
 
 ```sh
+git clone --depth 1 --branch v0.2.0 https://github.com/eihabelradie/ranking-eval-audit.git
+cd ranking-eval-audit
 python3 ranking_eval_audit.py examples/queries.csv examples/candidates.csv \
   --features examples/features.csv --k 1 2 5
 ```
+
+If you hit a setup problem or try it on a search or recommendation workflow, [share what you found](https://github.com/eihabelradie/ranking-eval-audit/discussions/2).
 
 Install the CLI from the tagged release in a virtual environment:
 
