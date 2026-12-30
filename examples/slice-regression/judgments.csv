@@ -1,0 +1,9 @@
+query_id,item_id,relevance
+q1,a,3
+q1,b,1
+q2,c,3
+q2,d,1
+q3,e,3
+q3,f,1
+q4,g,3
+q4,h,1
