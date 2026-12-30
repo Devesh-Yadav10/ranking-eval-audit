@@ -68,7 +68,7 @@ In the example, each model finds at least one relevant candidate on two of three
 ### Assumptions and interpretation
 
 - Use a held-out cohort and judgments collected independently of the system being scored. Include labeled queries with no exported candidates. Check that candidate exports have comparable depth and use the same item-ID namespace.
-- Sparse or exposure-biased judgments can make a novel system look worse because a new result can be relevant yet unjudged. Inspect judged fraction for both runs before making a decision. The scores describe the supplied judgments.
+- Sparse or exposure-biased judgments can make a novel system look worse because a new result can be relevant yet unjudged. Inspect judged fraction for both runs before making a decision. The scores describe the supplied judgments. See the [worked sparse-judgment example](examples/sparse-judgments/README.md).
 - Paired intervals assume independent queries and work best with a reasonably large cohort. Repeated users or clustered traffic require uncertainty estimates at the assignment or sampling unit. The tool does not correct for multiple comparisons or estimate online effects.
 - Exact score ties are broken by item ID. A different serving tie rule can change cutoff metrics. Feature timing covers only the supplied observations.
 
