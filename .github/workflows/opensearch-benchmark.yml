@@ -1,0 +1,53 @@
+name: OpenSearch benchmark
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scifact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Start a disposable OpenSearch node
+        run: |
+          sudo sysctl -w vm.max_map_count=262144
+          docker run --detach --name ranking-audit-search --publish 127.0.0.1:9200:9200 \
+            --env discovery.type=single-node --env DISABLE_SECURITY_PLUGIN=true \
+            --env DISABLE_INSTALL_DEMO_CONFIG=true --env 'OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m' \
+            opensearchproject/opensearch:3.10.1
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --max-time 2 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=1s' >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs ranking-audit-search
+          exit 1
+      - name: Run the SciFact audit
+        run: |
+          curl --fail --silent --show-error --location --retry 2 \
+            https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/scifact.zip \
+            --output "$RUNNER_TEMP/scifact.zip"
+          PYTHONPATH=. python examples/opensearch-benchmark/run.py "$RUNNER_TEMP/scifact.zip" "$RUNNER_TEMP/scifact-audit"
+          {
+            echo '## SciFact paired comparison'
+            echo '\`\`\`json'
+            cat "$RUNNER_TEMP/scifact-audit/summary.json"
+            echo '\`\`\`'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: scifact-benchmark-summary
+          path: ${{ runner.temp }}/scifact-audit/summary.json
+      - name: Remove benchmark node
+        if: always()
+        run: docker rm --force ranking-audit-search || true
