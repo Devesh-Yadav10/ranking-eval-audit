@@ -52,3 +52,32 @@ ranking-eval-audit queries.csv challenger.csv --judgments judgments.csv \
 Compare full-pool candidate recall before interpreting nDCG. Check judged coverage as well, because unjudged items can include relevant results. Use the per-query deltas to choose examples for inspection. This is one offline comparison on one domain with fixed query settings. The approximate interval describes variation across the test queries. No online outcomes are measured.
 
 If you try it, share your export format, approximate cohort size, and any result that changed how you read the comparison. Keep raw queries and production data local. [Pilot discussion](https://github.com/eihabelradie/ranking-eval-audit/discussions/18)
+
+
+## Inspect the published run without Docker
+
+The [v0.4.0 per-query CSV](https://github.com/eihabelradie/ranking-eval-audit/releases/download/v0.4.0/scifact-per-query.csv) contains results from the live SciFact run. Use Python 3 to find the largest nDCG@10 drops without rerunning retrieval. The delta is challenger minus baseline, so negative values indicate regressions under the supplied relevance judgments.
+
+```bash
+curl --fail --silent --show-error --location \
+  https://github.com/eihabelradie/ranking-eval-audit/releases/download/v0.4.0/scifact-per-query.csv \
+  -o scifact-per-query.csv
+python3 - <<'PY'
+import csv
+from statistics import mean
+
+with open("scifact-per-query.csv", encoding="utf-8", newline="") as source:
+    rows = list(csv.DictReader(source))
+
+changes = [
+    (float(row["delta_ndcg"]), row["query_id"])
+    for row in rows if int(row["k"]) == 10
+]
+print(f"Queries: {len(changes)}")
+print(f"Mean nDCG@10 change: {mean(delta for delta, _ in changes):+.4f}")
+for delta, query_id in sorted(changes)[:5]:
+    print(f"{query_id}: {delta:+.4f}")
+PY
+```
+
+The published CSV produces 300 queries and a mean nDCG@10 change of `-0.1027`.
