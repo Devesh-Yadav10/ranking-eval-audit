@@ -24,6 +24,8 @@ ranking-eval-audit --help
 
 The synthetic example has four labeled queries. The target appears among the candidates for two of them, so candidate coverage is 50%. Recall@2 is 50% across the full cohort and 100% among the two queries whose targets were retrieved. One query has a nonempty candidate set without its target. Another has no candidates. The feature report flags a cart snapshot that arrived after the decision and a receipt that was created and arrived after the decision.
 
+For more cases, see the [worked examples](#worked-examples). To contribute, browse the [open starter issues](https://github.com/eihabelradie/ranking-eval-audit/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22).
+
 ## Single-target audit
 
 Use UTF-8 CSV with these headers. Extra named columns are ignored.
@@ -74,7 +76,17 @@ For a synthetic qrels/scored-run conversion and hand-calculated metrics, see the
 - Paired intervals assume independent queries and work best with a reasonably large cohort. Repeated users or clustered traffic require uncertainty estimates at the assignment or sampling unit. The tool does not correct for multiple comparisons or estimate online effects.
 - The same tie rule applies to single-target, graded, and baseline results. Each candidates file can supply its own `serving_rank` column. Feature timing covers only the supplied observations.
 
-Trying the audit on a ranking system? Share what you found or what was missing in [Discussions](https://github.com/eihabelradie/ranking-eval-audit/discussions). See the [contribution guide](CONTRIBUTING.md) for reporting a reproducible bug or proposing a change.
+## Worked examples
+
+Clone the default branch or [download `main` as a ZIP](https://github.com/eihabelradie/ranking-eval-audit/archive/refs/heads/main.zip) for the latest examples. Each includes synthetic inputs and expected output.
+
+- [Separate retrieval gains from reranking gains](examples/retrieval-vs-rerank/README.md) with three runs on one judged cohort.
+- [See how sparse judgments reverse a ranking comparison](examples/sparse-judgments/README.md) while both rankings stay fixed.
+- [Convert TREC-style judgments and runs](examples/trec/README.md) and check Recall@K and nDCG by hand.
+- [Audit late features and missing observations](examples/point-in-time/README.md) with a feature manifest.
+- [Test retrieval and ranking thresholds in CI](examples/ci-gate/README.md) with passing and failing examples.
+
+Share what you found or what was missing in [Discussions](https://github.com/eihabelradie/ranking-eval-audit/discussions). See the [contribution guide](CONTRIBUTING.md) for reporting a reproducible bug or proposing a change.
 
 ```sh
 python3 -m unittest discover -s tests -v
