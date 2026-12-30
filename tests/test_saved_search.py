@@ -58,6 +58,30 @@ class SavedSearchTest(unittest.TestCase):
             self.assertAlmostEqual(old["metrics"]["2"]["ndcg"], 0.5)
             self.assertAlmostEqual(new["metrics"]["2"]["ndcg"], (1 + 1 / math.log2(3)) / 2)
 
+    def test_query_cohort_with_utf8_bom(self):
+        with tempfile.TemporaryDirectory() as folder:
+            work = Path(folder)
+            queries = work / "queries.csv"
+            queries.write_text(
+                "query_id,decision_at\nq1,2026-12-01T00:00:00Z\n", encoding="utf-8-sig"
+            )
+            response = {
+                "timed_out": False,
+                "_shards": {"failed": 0},
+                "hits": {"hits": [{"_id": "Z", "_score": 1.5}]},
+            }
+            (work / "q1.json").write_text(json.dumps(response), encoding="utf-8")
+            output = work / "candidates.csv"
+            subprocess.run(
+                [sys.executable, "-I", "-B", "-S", EXPORTER, queries, work, output],
+                check=True,
+            )
+            with output.open(encoding="utf-8", newline="") as source:
+                self.assertEqual(list(csv.reader(source)), [
+                    ["query_id", "item_id", "score", "serving_rank"],
+                    ["q1", "Z", "1.5", "1"],
+                ])
+
     def test_incomplete_search_does_not_create_csv(self):
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder)
