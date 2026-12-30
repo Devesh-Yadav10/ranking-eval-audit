@@ -10,6 +10,31 @@ EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "graded"
 
 
 class GradedAuditTests(unittest.TestCase):
+    def test_serving_rank_applies_to_both_runs_without_overriding_score(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            judgments = root / "judgments.csv"
+            judgments.write_text("query_id,item_id,relevance\nq1,z,3\nq2,z,2\n", encoding="utf-8")
+            challenger = root / "challenger.csv"
+            challenger.write_text(
+                "query_id,item_id,score,serving_rank\n"
+                "q1,a,1,1\nq1,z,1,2\nq2,a,1,1\nq2,z,2,2\n",
+                encoding="utf-8",
+            )
+            baseline = root / "baseline.csv"
+            baseline.write_text(
+                "query_id,item_id,score,serving_rank\n"
+                "q1,a,1,2\nq1,z,1,1\nq2,a,1,1\nq2,z,2,2\n",
+                encoding="utf-8",
+            )
+            report = audit_graded(
+                EXAMPLE / "queries.csv", challenger, judgments, [1], baseline_path=baseline,
+            )
+        self.assertEqual(report["challenger"]["metrics"]["1"]["recall"], 0.5)
+        self.assertEqual(report["baseline"]["metrics"]["1"]["recall"], 1.0)
+        delta = report["paired_challenger_minus_baseline"]["1"]["recall"]
+        self.assertEqual(delta["regressed_queries"], 1)
+
     def test_paired_comparison_penalizes_retrieval_misses_and_preserves_cohort(self):
         report = audit_graded(
             EXAMPLE / "queries.csv", EXAMPLE / "challenger.csv", EXAMPLE / "judgments.csv",

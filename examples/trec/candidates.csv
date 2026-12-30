@@ -1,0 +1,4 @@
+query_id,item_id,score,serving_rank
+q1,doc-new,0.95,1
+q1,doc-a,0.90,2
+q1,doc-c,0.75,3

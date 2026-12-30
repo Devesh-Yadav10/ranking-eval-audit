@@ -11,7 +11,7 @@ from pathlib import Path
 from statistics import fmean, mean, stdev
 
 
-def rows(path, required):
+def rows(path, required, optional=()):
     """Read named CSV columns, with the input location attached to errors."""
     with path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
@@ -19,13 +19,14 @@ def rows(path, required):
             raise ValueError(f"{path}: expected columns {', '.join(required)}")
         if len(set(reader.fieldnames)) != len(reader.fieldnames):
             raise ValueError(f"{path}: duplicate column names")
+        names = list(required) + [name for name in optional if name in reader.fieldnames]
         for row in reader:
             location = f"{path}:{reader.line_num}"
             if None in row:
                 raise ValueError(f"{location}: row has more fields than the header")
             if not all(row.get(name) and row[name].strip() for name in required):
                 raise ValueError(f"{location}: required fields must be populated")
-            yield location, {name: row[name].strip() for name in required}
+            yield location, {name: (row[name] or "").strip() for name in names}
 
 
 def timestamp(value, location):
@@ -77,9 +78,11 @@ def read_queries(path, single_target):
 
 
 def read_candidates(candidate_path, queries):
+    """Return each candidate's ascending sort key, with score as the primary key."""
     candidates = defaultdict(dict)
+    used_positions = defaultdict(set)
     columns = ("query_id", "item_id", "score")
-    for location, row in rows(candidate_path, columns):
+    for location, row in rows(candidate_path, columns, optional=("serving_rank",)):
         query, item, raw_score = (row[name] for name in columns)
         if query not in queries:
             raise ValueError(f"{location}: candidate references unknown query {query!r}")
@@ -91,7 +94,22 @@ def read_candidates(candidate_path, queries):
             raise ValueError(f"{location}: invalid score {raw_score!r}") from error
         if not math.isfinite(score):
             raise ValueError(f"{location}: score must be finite")
-        candidates[query][item] = score
+        tie_break = item
+        if "serving_rank" in row:
+            raw_rank = row["serving_rank"]
+            if not raw_rank:
+                raise ValueError(f"{location}: serving_rank is missing")
+            try:
+                serving_rank = int(raw_rank) if raw_rank.isascii() and raw_rank.isdigit() else 0
+            except ValueError as error:
+                raise ValueError(f"{location}: serving_rank must be a positive integer, not {raw_rank!r}") from error
+            if serving_rank <= 0:
+                raise ValueError(f"{location}: serving_rank must be a positive integer, not {raw_rank!r}")
+            if serving_rank in used_positions[query]:
+                raise ValueError(f"{location}: duplicate serving_rank {serving_rank} for query {query!r}")
+            used_positions[query].add(serving_rank)
+            tie_break = serving_rank
+        candidates[query][item] = (-score, tie_break)
 
     return candidates
 
@@ -106,20 +124,17 @@ def audit(query_path, candidate_path, cutoffs, feature_path=None):
     empty_queries = []
     candidate_counts = []
     for query, (_, target) in queries.items():
-        scores = candidates.get(query, {})
-        candidate_counts.append(len(scores))
-        if not scores:
+        rank_keys = candidates.get(query, {})
+        candidate_counts.append(len(rank_keys))
+        if not rank_keys:
             empty_queries.append(query)
-        if target not in scores:
+        if target not in rank_keys:
             missing_targets.append(query)
             ranks.append(None)
             continue
-        # Count what beats the target directly. The item ID breaks exact score ties.
-        target_score = scores[target]
-        rank = 1 + sum(
-            score > target_score or (score == target_score and item < target)
-            for item, score in scores.items()
-        )
+        # Count what beats the target without sorting the candidate set.
+        target_key = rank_keys[target]
+        rank = 1 + sum(key < target_key for key in rank_keys.values())
         ranks.append(rank)
 
     retrievable_ranks = [rank for rank in ranks if rank is not None]
@@ -195,14 +210,14 @@ def graded_run(candidates, judgments, positives, cutoffs):
     returned_counts = [0] * len(cutoffs)
     judged_counts = [0] * len(cutoffs)
     for query, relevant in positives.items():
-        scores = candidates.get(query, {})
-        if not scores:
+        rank_keys = candidates.get(query, {})
+        if not rank_keys:
             empty_queries.append(query)
-        retrieved = sum(item in scores for item in relevant)
+        retrieved = sum(item in rank_keys for item in relevant)
         retrieved_fractions.append(retrieved / len(relevant))
         if not retrieved:
             target_missing.append(query)
-        ranked = nsmallest(max_k, scores, key=lambda item: (-scores[item], item))
+        ranked = nsmallest(max_k, rank_keys, key=rank_keys.__getitem__)
         per_query[query] = query_metrics(ranked, relevant, effective_cutoffs, discounts)
         judged = 0
         next_rank = 0
