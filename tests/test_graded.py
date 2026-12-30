@@ -115,6 +115,18 @@ class GradedAuditTests(unittest.TestCase):
 
 
 class PerQueryExportTests(unittest.TestCase):
+    def test_per_query_export_preserves_existing_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            candidates = Path(directory) / "candidates.csv"
+            original = (EXAMPLE / "challenger.csv").read_bytes()
+            candidates.write_bytes(original)
+            with self.assertRaises(FileExistsError):
+                audit_graded(
+                    EXAMPLE / "queries.csv", candidates, EXAMPLE / "judgments.csv", [1],
+                    per_query_path=candidates,
+                )
+            self.assertEqual(candidates.read_bytes(), original)
+
     def export(self, cutoffs, baseline_path=None):
         """Return the header and rows of the CSV, after checking that the report did not change."""
         inputs = (EXAMPLE / "queries.csv", EXAMPLE / "challenger.csv", EXAMPLE / "judgments.csv", cutoffs)

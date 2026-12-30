@@ -74,7 +74,7 @@ To find the queries behind a change, add `--per-query-csv per-query.csv`. The JS
 | `query_id`, `k`, `challenger_recall`, `challenger_mrr`, `challenger_ndcg` | Always |
 | `baseline_recall`, `baseline_mrr`, `baseline_ndcg`, `delta_recall`, `delta_mrr`, `delta_ndcg` | With `--baseline`. Deltas are challenger minus baseline. |
 
-A metric query with no relevant candidate keeps its rows with zero scores. Queries without a positive judgment are left out, as they are from the means.
+A metric query with no relevant candidate keeps its rows with zero scores. Queries without a positive judgment are left out, as they are from the means. Choose a new output path for each export to protect input files and previous results.
 
 For a synthetic qrels/scored-run conversion and hand-calculated metrics, see the [TREC-style example](examples/trec/README.md).
 

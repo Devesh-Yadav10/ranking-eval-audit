@@ -280,7 +280,7 @@ def paired_delta(challenger, baseline, cutoffs):
 def write_per_query(path, challenger, baseline, cutoffs):
     """Write one row per metric query and cutoff, with paired columns when a baseline is given."""
     prefixes = ("challenger",) if baseline is None else ("challenger", "baseline", "delta")
-    with path.open("w", encoding="utf-8", newline="") as target:
+    with path.open("x", encoding="utf-8", newline="") as target:
         writer = csv.writer(target, lineterminator="\n")
         writer.writerow(["query_id", "k", *(f"{prefix}_{metric}" for prefix in prefixes for metric in METRIC_NAMES)])
         for query, scores in challenger.items():
@@ -372,7 +372,7 @@ def main():
     parser.add_argument("--judgments", type=Path, help="separate graded relevance judgments CSV")
     parser.add_argument("--baseline", type=Path, help="baseline candidates CSV (requires --judgments)")
     parser.add_argument("--per-query-csv", type=Path,
-                        help="also write per-query graded metrics to this CSV (requires --judgments)")
+                        help="write per-query graded metrics to a new CSV (requires --judgments)")
     parser.add_argument("--k", type=int, nargs="+", default=[1, 5, 10])
     args = parser.parse_args()
     try:
