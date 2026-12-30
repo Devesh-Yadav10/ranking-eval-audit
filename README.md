@@ -70,7 +70,7 @@ For a synthetic qrels/scored-run conversion and hand-calculated metrics, see the
 ### Assumptions and interpretation
 
 - Use a held-out cohort and judgments collected independently of the system being scored. Include labeled queries with no exported candidates. Check that candidate exports have comparable depth and use the same item-ID namespace.
-- Sparse or exposure-biased judgments can make a novel system look worse because a new result can be relevant yet unjudged. Inspect judged fraction for both runs before making a decision. The scores describe the supplied judgments.
+- Sparse or exposure-biased judgments can make a novel system look worse because a new result can be relevant yet unjudged. Inspect judged fraction for both runs before making a decision. The scores describe the supplied judgments. See the [worked sparse-judgment example](examples/sparse-judgments/README.md).
 - Paired intervals assume independent queries and work best with a reasonably large cohort. Repeated users or clustered traffic require uncertainty estimates at the assignment or sampling unit. The tool does not correct for multiple comparisons or estimate online effects.
 - The same tie rule applies to single-target, graded, and baseline results. Each candidates file can supply its own `serving_rank` column. Feature timing covers only the supplied observations.
 
