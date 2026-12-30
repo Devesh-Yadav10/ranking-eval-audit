@@ -1,0 +1,34 @@
+{
+  "opensearch_version": "3.10.1",
+  "dataset": "BEIR SciFact test",
+  "documents": 5183,
+  "metric_queries": 300,
+  "candidate_depth": 100,
+  "runs": {
+    "abstract": {
+      "mean_candidate_recall": 0.8752222222222222,
+      "recall_at_10": 0.7709444444444444,
+      "ndcg_at_10": 0.6520841360657588,
+      "judged_fraction_at_10": 0.085,
+      "queries_without_retrieved_positives": 35,
+      "empty_candidate_queries": 0
+    },
+    "title_aware": {
+      "mean_candidate_recall": 0.8675555555555555,
+      "recall_at_10": 0.6777222222222222,
+      "ndcg_at_10": 0.5493687177436792,
+      "judged_fraction_at_10": 0.07433333333333333,
+      "queries_without_retrieved_positives": 37,
+      "empty_candidate_queries": 0
+    }
+  },
+  "paired_ndcg_at_10": {
+    "mean_delta": -0.10271541832207953,
+    "ci95_normal": [
+      -0.13481691118440953,
+      -0.07061392545974952
+    ],
+    "improved_queries": 26,
+    "regressed_queries": 98
+  }
+}

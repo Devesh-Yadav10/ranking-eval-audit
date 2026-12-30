@@ -40,9 +40,9 @@ jobs:
           PYTHONPATH=. python examples/opensearch-benchmark/run.py "$RUNNER_TEMP/scifact.zip" "$RUNNER_TEMP/scifact-audit"
           {
             echo '## SciFact paired comparison'
-            echo '\`\`\`json'
+            echo '```json'
             cat "$RUNNER_TEMP/scifact-audit/summary.json"
-            echo '\`\`\`'
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

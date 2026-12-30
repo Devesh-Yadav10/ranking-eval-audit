@@ -7,7 +7,7 @@ Audit search and recommendation runs on a fixed, independently labeled cohort. M
 Run the bundled synthetic audit with Python 3.9 or later. The example needs no packages or credentials.
 
 ```sh
-git clone --depth 1 --branch v0.3.0 https://github.com/eihabelradie/ranking-eval-audit.git
+git clone --depth 1 --branch v0.4.0 https://github.com/eihabelradie/ranking-eval-audit.git
 cd ranking-eval-audit
 python3 ranking_eval_audit.py examples/queries.csv examples/candidates.csv \
   --features examples/features.csv --k 1 2 5
@@ -18,7 +18,7 @@ If you hit a setup problem or try it on a search or recommendation workflow, [sh
 Install the CLI from the tagged release in a virtual environment:
 
 ```sh
-python3 -m pip install 'git+https://github.com/eihabelradie/ranking-eval-audit.git@v0.3.0'
+python3 -m pip install 'git+https://github.com/eihabelradie/ranking-eval-audit.git@v0.4.0'
 ranking-eval-audit --help
 ```
 
@@ -87,7 +87,10 @@ For a synthetic qrels/scored-run conversion and hand-calculated metrics, see the
 
 ## Worked examples
 
-The release checkout includes these examples. Each has synthetic inputs and expected output.
+The release checkout includes these examples, with commands to reproduce the results.
+
+- [Run a live OpenSearch benchmark](examples/opensearch-benchmark/README.md) on 300 judged SciFact queries and inspect the per-query CSV.
+- [Find a query-slice regression](examples/slice-regression/README.md) that an aggregate win hides.
 
 - [Separate retrieval gains from reranking gains](examples/retrieval-vs-rerank/README.md) with three runs on one judged cohort.
 - [See how sparse judgments reverse a ranking comparison](examples/sparse-judgments/README.md) while both rankings stay fixed.
