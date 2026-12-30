@@ -1,4 +1,4 @@
-"""Audit single-target ranking evaluations against a fixed cohort."""
+"""Audit retrieval, ranking, and feature timing against a fixed cohort."""
 
 import argparse
 import csv
@@ -6,8 +6,9 @@ import json
 import math
 from collections import defaultdict
 from datetime import datetime
+from heapq import nsmallest
 from pathlib import Path
-from statistics import mean
+from statistics import fmean, mean, stdev
 
 
 def rows(path, required, optional=()):
@@ -21,6 +22,8 @@ def rows(path, required, optional=()):
         names = list(required) + [name for name in optional if name in reader.fieldnames]
         for row in reader:
             location = f"{path}:{reader.line_num}"
+            if None in row:
+                raise ValueError(f"{location}: row has more fields than the header")
             if not all(row.get(name) and row[name].strip() for name in required):
                 raise ValueError(f"{location}: required fields must be populated")
             yield location, {name: (row[name] or "").strip() for name in names}
@@ -53,21 +56,28 @@ def metrics(ranks, cutoffs):
     return report
 
 
-def audit(query_path, candidate_path, cutoffs, feature_path=None):
-    """Return JSON-serializable metrics, coverage, and feature-timing findings."""
+def validate_cutoffs(cutoffs):
     if not cutoffs or any(type(k) is not int or k <= 0 for k in cutoffs):
         raise ValueError("cutoffs must be positive integers")
-    cutoffs = sorted(set(cutoffs))
+    return sorted(set(cutoffs))
 
+
+def read_queries(path, single_target):
+    columns = ("query_id", "decision_at", "relevant_item_id") if single_target else (
+        "query_id", "decision_at",
+    )
     queries = {}
-    for location, row in rows(query_path, ("query_id", "decision_at", "relevant_item_id")):
+    for location, row in rows(path, columns):
         query = row["query_id"]
         if query in queries:
             raise ValueError(f"{location}: duplicate query {query!r}")
-        queries[query] = (timestamp(row["decision_at"], location), row["relevant_item_id"])
+        queries[query] = (timestamp(row["decision_at"], location), row.get("relevant_item_id"))
     if not queries:
-        raise ValueError(f"{query_path}: the evaluation cohort is empty")
+        raise ValueError(f"{path}: the evaluation cohort is empty")
+    return queries
 
+
+def read_candidates(candidate_path, queries):
     candidates = defaultdict(dict)
     serving_ranks = {}
     used_positions = defaultdict(set)
@@ -96,6 +106,14 @@ def audit(query_path, candidate_path, cutoffs, feature_path=None):
             used_positions[query].add(int(raw_rank))
             serving_ranks.setdefault(query, {})[item] = int(raw_rank)
 
+    return candidates
+
+
+def audit(query_path, candidate_path, cutoffs, feature_path=None):
+    """Return the single-target report, including version 0.1 field names."""
+    cutoffs = validate_cutoffs(cutoffs)
+    queries = read_queries(query_path, single_target=True)
+    candidates = read_candidates(candidate_path, queries)
     ranks = []
     missing_targets = []
     empty_queries = []
@@ -142,6 +160,170 @@ def audit(query_path, candidate_path, cutoffs, feature_path=None):
     return result
 
 
+def read_judgments(path, queries):
+    judgments = defaultdict(dict)
+    for location, row in rows(path, ("query_id", "item_id", "relevance")):
+        query, item, raw_grade = (row[name] for name in ("query_id", "item_id", "relevance"))
+        if query not in queries:
+            raise ValueError(f"{location}: judgment references unknown query {query!r}")
+        if item in judgments[query]:
+            raise ValueError(f"{location}: duplicate judgment {item!r} for query {query!r}")
+        try:
+            grade = int(raw_grade)
+        except ValueError as error:
+            raise ValueError(f"{location}: relevance must be an integer from 0 to 30") from error
+        if not 0 <= grade <= 30:
+            raise ValueError(f"{location}: relevance must be an integer from 0 to 30")
+        judgments[query][item] = grade
+    return judgments
+
+
+def query_metrics(ranked, positives, cutoffs, discounts):
+    ideal = sorted(positives.values(), reverse=True)[:cutoffs[-1]]
+    scores = []
+    hits = 0
+    reciprocal_rank = dcg = ideal_dcg = 0.0
+    for index in range(max(len(ranked), len(ideal))):
+        discount = discounts[index]
+        rank = index + 1
+        grade = positives.get(ranked[index], 0) if index < len(ranked) else 0
+        if grade:
+            hits += 1
+            if hits == 1:
+                reciprocal_rank = 1 / rank
+            dcg += ((1 << grade) - 1) * discount
+        if index < len(ideal):
+            ideal_dcg += ((1 << ideal[index]) - 1) * discount
+        scores.append((hits / len(positives), reciprocal_rank, dcg / ideal_dcg))
+    return [scores[min(cutoff, len(scores)) - 1] for cutoff in cutoffs]
+
+
+METRIC_NAMES = ("recall", "mrr", "ndcg")
+
+
+def graded_run(candidates, judgments, positives, cutoffs):
+    """Collect per-query scores and assessment coverage for one model run."""
+    max_k = cutoffs[-1]
+    # Cap work at the largest list that can affect the report.
+    max_depth = max(max(map(len, candidates.values()), default=0),
+                    max(map(len, positives.values()), default=0), 1)
+    depth = min(max_k, max_depth)
+    effective_cutoffs = [min(cutoff, depth) for cutoff in cutoffs]
+    discounts = [1 / math.log2(rank + 1) for rank in range(1, depth + 1)]
+    per_query = {}
+    retrieved_fractions = []
+    target_missing = []
+    empty_queries = []
+    returned_counts = [0] * len(cutoffs)
+    judged_counts = [0] * len(cutoffs)
+    for query, relevant in positives.items():
+        scores = candidates.get(query, {})
+        if not scores:
+            empty_queries.append(query)
+        retrieved = sum(item in scores for item in relevant)
+        retrieved_fractions.append(retrieved / len(relevant))
+        if not retrieved:
+            target_missing.append(query)
+        ranked = nsmallest(max_k, scores, key=lambda item: (-scores[item], item))
+        per_query[query] = query_metrics(ranked, relevant, effective_cutoffs, discounts)
+        judged = 0
+        next_rank = 0
+        for index, cutoff in enumerate(effective_cutoffs):
+            end = min(cutoff, len(ranked))
+            judged += sum(ranked[position] in judgments[query] for position in range(next_rank, end))
+            next_rank = end
+            judged_counts[index] += judged
+            returned_counts[index] += end
+
+    summaries = {}
+    for index, cutoff in enumerate(cutoffs):
+        returned = returned_counts[index]
+        summaries[str(cutoff)] = {
+            **{
+                metric: fmean(values[index][position] for values in per_query.values())
+                if per_query else None
+                for position, metric in enumerate(METRIC_NAMES)
+            },
+            "returned_items": returned,
+            "judged_items": judged_counts[index],
+            "judged_fraction": judged_counts[index] / returned if returned else None,
+        }
+    report = {
+        "queries_with_any_relevant_candidate": len(positives) - len(target_missing),
+        "candidate_hit_rate": (len(positives) - len(target_missing)) / len(positives)
+        if positives else None,
+        "mean_candidate_recall": fmean(retrieved_fractions) if retrieved_fractions else None,
+        "no_relevant_candidate_query_ids": target_missing,
+        "empty_candidate_query_ids": empty_queries,
+        "metrics": summaries,
+    }
+    return report, per_query
+
+
+def paired_delta(challenger, baseline, cutoffs):
+    """Compare query-paired means with approximate 95% normal intervals."""
+    comparison = {}
+    for index, cutoff in enumerate(cutoffs):
+        comparison[str(cutoff)] = {}
+        for position, metric in enumerate(METRIC_NAMES):
+            differences = [
+                scores[index][position] - baseline[query][index][position]
+                for query, scores in challenger.items()
+            ]
+            average = fmean(differences) if differences else None
+            interval = None
+            if len(differences) > 1:
+                margin = 1.96 * stdev(differences) / math.sqrt(len(differences))
+                interval = [average - margin, average + margin]
+            comparison[str(cutoff)][metric] = {
+                "mean_delta": average,
+                "ci95_normal": interval,
+                "improved_queries": sum(value > 0 for value in differences),
+                "regressed_queries": sum(value < 0 for value in differences),
+            }
+    return comparison
+
+
+def audit_graded(query_path, candidate_path, judgment_path, cutoffs,
+                 *, baseline_path=None, feature_path=None):
+    """Audit ranked outputs with separate, potentially incomplete graded judgments."""
+    cutoffs = validate_cutoffs(cutoffs)
+    queries = read_queries(query_path, single_target=False)
+    judgments = read_judgments(judgment_path, queries)
+    positives = {}
+    no_judgments = []
+    no_positive = []
+    for query in queries:
+        if query not in judgments:
+            no_judgments.append(query)
+            continue
+        relevant = {item: grade for item, grade in judgments[query].items() if grade > 0}
+        if relevant:
+            positives[query] = relevant
+        else:
+            no_positive.append(query)
+    challenger, scores = graded_run(
+        read_candidates(candidate_path, queries), judgments, positives, cutoffs,
+    )
+    report = {
+        "cohort": {
+            "input_queries": len(queries),
+            "metric_queries": len(positives),
+            "queries_without_judgments": no_judgments,
+            "queries_with_zero_positive_judgments": no_positive,
+        },
+        "challenger": challenger,
+    }
+    if baseline_path is not None:
+        report["baseline"], baseline_scores = graded_run(
+            read_candidates(baseline_path, queries), judgments, positives, cutoffs,
+        )
+        report["paired_challenger_minus_baseline"] = paired_delta(scores, baseline_scores, cutoffs)
+    if feature_path is not None:
+        report["feature_timing"] = feature_timing(feature_path, queries)
+    return report
+
+
 def feature_timing(path, queries):
     columns = ("query_id", "feature", "event_at", "available_at")
     findings = []
@@ -175,10 +357,21 @@ def main():
     parser.add_argument("queries", type=Path, help="fixed evaluation cohort CSV")
     parser.add_argument("candidates", type=Path, help="scored candidates CSV")
     parser.add_argument("--features", type=Path, help="optional feature timestamp CSV")
+    parser.add_argument("--judgments", type=Path, help="separate graded relevance judgments CSV")
+    parser.add_argument("--baseline", type=Path, help="baseline candidates CSV (requires --judgments)")
     parser.add_argument("--k", type=int, nargs="+", default=[1, 5, 10])
     args = parser.parse_args()
     try:
-        print(json.dumps(audit(args.queries, args.candidates, args.k, args.features), indent=2))
+        if args.baseline is not None and args.judgments is None:
+            parser.error("--baseline requires --judgments")
+        if args.judgments is None:
+            report = audit(args.queries, args.candidates, args.k, args.features)
+        else:
+            report = audit_graded(
+                args.queries, args.candidates, args.judgments, args.k,
+                baseline_path=args.baseline, feature_path=args.features,
+            )
+        print(json.dumps(report, indent=2))
     except (OSError, ValueError, csv.Error) as error:
         parser.exit(2, f"error: {error}\n")
 
