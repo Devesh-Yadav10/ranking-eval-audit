@@ -34,7 +34,7 @@ Use UTF-8 CSV with these headers. Extra named columns are ignored.
 | Candidates | `query_id,item_id,score` | Scored candidates for each query. A query may have no candidates. Optional column `serving_rank`: the positive integer serving position of the item within its query. |
 | Features (optional) | `query_id,feature,event_at,available_at` | For each audited feature observation, when the source event occurred and when its data was available to the scoring system. |
 
-Match candidate and label IDs into the same item namespace before running the audit. Use ISO 8601 timestamps with timezone offsets. An event or availability exactly at the decision counts as on time. Rank by descending score. When the candidates file has a `serving_rank` column, exact score ties go to the lower serving rank; each row needs a positive integer rank that is unique within its query, and a missing, invalid or duplicate rank stops the audit with the row's location. Without the `serving_rank` column, exact ties go to the lower item ID. Use the serving tie rule upstream if it differs or compare results against a serving-order export.
+Match candidate and label IDs into the same item namespace before running the audit. Use ISO 8601 timestamps with timezone offsets. An event or availability exactly at the decision counts as on time. Rank by descending score. When a candidates file has a `serving_rank` column, exact score ties go to the lower serving rank. Each row needs a positive integer rank that is unique within its query. A missing, invalid, or duplicate rank stops the audit with the row's location. Without the column, exact ties go to the lower item ID.
 
 ### Reading the single-target report
 
@@ -70,7 +70,7 @@ In the example, each model finds at least one relevant candidate on two of three
 - Use a held-out cohort and judgments collected independently of the system being scored. Include labeled queries with no exported candidates. Check that candidate exports have comparable depth and use the same item-ID namespace.
 - Sparse or exposure-biased judgments can make a novel system look worse because a new result can be relevant yet unjudged. Inspect judged fraction for both runs before making a decision. The scores describe the supplied judgments.
 - Paired intervals assume independent queries and work best with a reasonably large cohort. Repeated users or clustered traffic require uncertainty estimates at the assignment or sampling unit. The tool does not correct for multiple comparisons or estimate online effects.
-- Exact score ties are broken by item ID. A different serving tie rule can change cutoff metrics. Feature timing covers only the supplied observations.
+- The same tie rule applies to single-target, graded, and baseline results. Each candidates file can supply its own `serving_rank` column. Feature timing covers only the supplied observations.
 
 Trying the audit on a ranking system? Share what you found or what was missing in [Discussions](https://github.com/eihabelradie/ranking-eval-audit/discussions). See the [contribution guide](CONTRIBUTING.md) for reporting a reproducible bug or proposing a change.
 
