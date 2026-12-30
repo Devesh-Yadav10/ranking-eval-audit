@@ -31,27 +31,27 @@ PASS Ranking: paired mean nDCG@1 delta = 0.333333 (minimum 0.1, tolerance 1e-09)
 
 ## Failing run (exit 1)
 
-Raise the retrieval threshold so the failing check is printed explicitly:
+Use the alternative baseline with the same thresholds. It retrieves a positive for `q3` and ranks the higher-grade result first for `q1`. The challenger still passes the retrieval check, but its nDCG@1 advantage disappears.
 
 ```sh
 python3 ranking_eval_audit.py examples/graded/queries.csv examples/graded/challenger.csv \
-  --judgments examples/graded/judgments.csv --baseline examples/graded/baseline.csv --k 1 2 5 \
-  | python3 examples/ci-gate/check.py --k 1 --min-retrieval-delta 0.01 --min-ndcg-delta 0.1
+  --judgments examples/graded/judgments.csv --baseline examples/ci-gate/baseline-alternative.csv --k 1 2 5 \
+  | python3 examples/ci-gate/check.py --k 1 --min-retrieval-delta -0.01 --min-ndcg-delta 0.1
 echo $?  # 1
 ```
 
 Output:
 
 ```text
-FAIL Retrieval: challenger - baseline mean candidate recall = 0 (minimum 0.01, tolerance 1e-09)
-PASS Ranking: paired mean nDCG@1 delta = 0.333333 (minimum 0.1, tolerance 1e-09)
+PASS Retrieval: challenger - baseline mean candidate recall = 0.166667 (minimum -0.01, tolerance 1e-09)
+FAIL Ranking: paired mean nDCG@1 delta = 0 (minimum 0.1, tolerance 1e-09)
 ```
 
-Raise `--min-ndcg-delta` to `0.5` instead to see the ranking check fail while retrieval passes.
+Raise `--min-retrieval-delta` to `0.01` in the original passing run to see retrieval fail while ranking passes.
 
 ## Missing or null metric (exit 2)
 
-`examples/ci-gate/missing-b.csv` removes the baseline's `q3` candidates. With `--min-ndcg-delta 0.1`, the report has a zero nDCG delta and exits `1` with `FAIL Ranking: ...`. To see the null metric error directly, feed a report with a null `mean_candidate_recall`:
+To see the null metric error, feed a report with a null `mean_candidate_recall`:
 
 ```sh
 python3 - <<'PY' | python3 examples/ci-gate/check.py --k 1 --min-retrieval-delta -0.01 --min-ndcg-delta 0.1

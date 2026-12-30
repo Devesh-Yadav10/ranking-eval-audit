@@ -31,6 +31,13 @@ def main():
     args = parser.parse_args()
     if args.k <= 0:
         parser.error("--k must be positive")
+    for option, value in (
+        ("--min-retrieval-delta", args.min_retrieval_delta),
+        ("--min-ndcg-delta", args.min_ndcg_delta),
+        ("--tolerance", args.tolerance),
+    ):
+        if not math.isfinite(value):
+            parser.error(f"{option} must be finite")
     if args.tolerance < 0:
         parser.error("--tolerance must not be negative")
 
