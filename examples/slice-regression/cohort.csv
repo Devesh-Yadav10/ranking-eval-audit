@@ -1,0 +1,5 @@
+query_id,decision_at,slice
+q1,2026-01-01T12:00:00Z,head
+q2,2026-01-01T12:00:00Z,head
+q3,2026-01-01T12:00:00Z,tail
+q4,2026-01-01T12:00:00Z,tail
