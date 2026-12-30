@@ -46,8 +46,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: scifact-benchmark-summary
-          path: ${{ runner.temp }}/scifact-audit/summary.json
+          name: scifact-benchmark-results
+          path: |
+            ${{ runner.temp }}/scifact-audit/summary.json
+            ${{ runner.temp }}/scifact-audit/per-query.csv
       - name: Remove benchmark node
         if: always()
         run: docker rm --force ranking-audit-search || true
