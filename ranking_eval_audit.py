@@ -277,8 +277,24 @@ def paired_delta(challenger, baseline, cutoffs):
     return comparison
 
 
+def write_per_query(path, challenger, baseline, cutoffs):
+    """Write one row per metric query and cutoff, with paired columns when a baseline is given."""
+    prefixes = ("challenger",) if baseline is None else ("challenger", "baseline", "delta")
+    with path.open("x", encoding="utf-8", newline="") as target:
+        writer = csv.writer(target, lineterminator="\n")
+        writer.writerow(["query_id", "k", *(f"{prefix}_{metric}" for prefix in prefixes for metric in METRIC_NAMES)])
+        for query, scores in challenger.items():
+            for index, cutoff in enumerate(cutoffs):
+                values = list(scores[index])
+                if baseline is not None:
+                    reference = baseline[query][index]
+                    values += reference
+                    values += [new - old for new, old in zip(scores[index], reference)]
+                writer.writerow([query, cutoff, *values])
+
+
 def audit_graded(query_path, candidate_path, judgment_path, cutoffs,
-                 *, baseline_path=None, feature_path=None):
+                 *, baseline_path=None, feature_path=None, per_query_path=None):
     """Audit ranked outputs with separate, potentially incomplete graded judgments."""
     cutoffs = validate_cutoffs(cutoffs)
     queries = read_queries(query_path, single_target=False)
@@ -307,6 +323,7 @@ def audit_graded(query_path, candidate_path, judgment_path, cutoffs,
         },
         "challenger": challenger,
     }
+    baseline_scores = None
     if baseline_path is not None:
         report["baseline"], baseline_scores = graded_run(
             read_candidates(baseline_path, queries), judgments, positives, cutoffs,
@@ -314,6 +331,8 @@ def audit_graded(query_path, candidate_path, judgment_path, cutoffs,
         report["paired_challenger_minus_baseline"] = paired_delta(scores, baseline_scores, cutoffs)
     if feature_path is not None:
         report["feature_timing"] = feature_timing(feature_path, queries)
+    if per_query_path is not None:
+        write_per_query(per_query_path, scores, baseline_scores, cutoffs)
     return report
 
 
@@ -352,17 +371,22 @@ def main():
     parser.add_argument("--features", type=Path, help="optional feature timestamp CSV")
     parser.add_argument("--judgments", type=Path, help="separate graded relevance judgments CSV")
     parser.add_argument("--baseline", type=Path, help="baseline candidates CSV (requires --judgments)")
+    parser.add_argument("--per-query-csv", type=Path,
+                        help="write per-query graded metrics to a new CSV (requires --judgments)")
     parser.add_argument("--k", type=int, nargs="+", default=[1, 5, 10])
     args = parser.parse_args()
     try:
         if args.baseline is not None and args.judgments is None:
             parser.error("--baseline requires --judgments")
+        if args.per_query_csv is not None and args.judgments is None:
+            parser.error("--per-query-csv requires --judgments")
         if args.judgments is None:
             report = audit(args.queries, args.candidates, args.k, args.features)
         else:
             report = audit_graded(
                 args.queries, args.candidates, args.judgments, args.k,
                 baseline_path=args.baseline, feature_path=args.features,
+                per_query_path=args.per_query_csv,
             )
         print(json.dumps(report, indent=2))
     except (OSError, ValueError, csv.Error) as error:

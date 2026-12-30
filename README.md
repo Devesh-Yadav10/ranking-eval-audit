@@ -67,6 +67,15 @@ python3 ranking_eval_audit.py examples/graded/queries.csv examples/graded/challe
 
 In the example, each model finds at least one relevant candidate on two of three scored queries, but they miss **different** queries. Recall@1 rises from 0.333 to 0.500. The interval for this change crosses zero, and the data is too small for an inference about model quality.
 
+To find the queries behind a change, add `--per-query-csv per-query.csv`. The JSON report stays the same, and the CSV gets one row per metric query and cutoff, in cohort order and then ascending K:
+
+| Columns | Written |
+| --- | --- |
+| `query_id`, `k`, `challenger_recall`, `challenger_mrr`, `challenger_ndcg` | Always |
+| `baseline_recall`, `baseline_mrr`, `baseline_ndcg`, `delta_recall`, `delta_mrr`, `delta_ndcg` | With `--baseline`. Deltas are challenger minus baseline. |
+
+A metric query with no relevant candidate keeps its rows with zero scores. Queries without a positive judgment are left out, as they are from the means. Choose a new output path for each export to protect input files and previous results.
+
 For a synthetic qrels/scored-run conversion and hand-calculated metrics, see the [TREC-style example](examples/trec/README.md).
 
 ### Assumptions and interpretation
