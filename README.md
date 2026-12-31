@@ -94,6 +94,7 @@ The release checkout includes these examples, with commands to reproduce the res
 
 - [Separate retrieval gains from reranking gains](examples/retrieval-vs-rerank/README.md) with three runs on one judged cohort.
 - [See how sparse judgments reverse a ranking comparison](examples/sparse-judgments/README.md) while both rankings stay fixed.
+- [Break down judged coverage by provider group](examples/provider-group-coverage/README.md) when pooled coverage hides group-level shifts.
 - [Convert TREC-style judgments and runs](examples/trec/README.md) and check Recall@K and nDCG by hand.
 - [Audit late features and missing observations](examples/point-in-time/README.md) with a feature manifest.
 - [Test retrieval and ranking thresholds in CI](examples/ci-gate/README.md) with passing and failing examples.
