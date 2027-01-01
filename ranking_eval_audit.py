@@ -14,7 +14,7 @@ from statistics import fmean, mean, stdev
 def rows(path, required, optional=()):
     """Read named CSV columns, with the input location attached to errors."""
     with path.open(encoding="utf-8-sig", newline="") as source:
-        reader = csv.DictReader(source)
+        reader = csv.DictReader(source, strict=True)
         if reader.fieldnames is None or not set(required).issubset(reader.fieldnames):
             raise ValueError(f"{path}: expected columns {', '.join(required)}")
         if len(set(reader.fieldnames)) != len(reader.fieldnames):
