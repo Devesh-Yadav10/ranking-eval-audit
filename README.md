@@ -92,6 +92,7 @@ The release checkout includes these examples, with commands to reproduce the res
 - [Run a live OpenSearch benchmark](examples/opensearch-benchmark/README.md) on 300 judged SciFact queries and inspect the per-query CSV.
 - [Find a query-slice regression](examples/slice-regression/README.md) that an aggregate win hides.
 
+- [Resample sessions when several queries share one](examples/session-paired-evaluation/README.md) and compare per-query with per-session change.
 - [Separate retrieval gains from reranking gains](examples/retrieval-vs-rerank/README.md) with three runs on one judged cohort.
 - [See how sparse judgments reverse a ranking comparison](examples/sparse-judgments/README.md) while both rankings stay fixed.
 - [Break down judged coverage by provider group](examples/provider-group-coverage/README.md) when pooled coverage hides group-level shifts.
