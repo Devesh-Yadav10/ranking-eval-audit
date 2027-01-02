@@ -13,6 +13,13 @@ from statistics import fmean, mean, stdev
 
 def rows(path, required, optional=()):
     """Read named CSV columns, with the input location attached to errors."""
+    try:
+        yield from _read_rows(path, required, optional)
+    except csv.Error as error:
+        raise csv.Error(f"{path}: {error}") from error
+
+
+def _read_rows(path, required, optional):
     with path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source, strict=True)
         if reader.fieldnames is None or not set(required).issubset(reader.fieldnames):
