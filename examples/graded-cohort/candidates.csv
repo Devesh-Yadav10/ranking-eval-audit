@@ -1,0 +1,4 @@
+query_id,item_id,score
+q-missed,other,0.9
+q-zero,other,0.9
+q-unknown,other,0.9
