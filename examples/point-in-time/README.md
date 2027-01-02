@@ -54,3 +54,34 @@ Compare the manifest (or the export that produced `features.csv`) against `queri
 Do this check before treating a feature-timing section with no findings as a pass. A query with zero observations is invisible to the timing checker unless you compare coverage against the manifest or export.
 
 The candidate and metric sections are unchanged by this example; the point is the timing findings and coverage counts. All inputs are synthetic.
+
+## Check the exact decision-time boundary across timezone offsets
+
+Use the same queries and candidate rankings with
+`examples/point-in-time/boundary-features.csv`. Both source events occurred at
+`2026-01-01T03:00:00-08:00` (11:00 UTC), before the decision at
+`2026-01-01T12:00:00Z`. Their availability differs by one second:
+
+| Query / feature | Available at | UTC equivalent | Timing verdict |
+| --- | --- | --- | --- |
+| q1 / category_views | `2026-01-01T04:00:00-08:00` | `12:00:00Z` | On time (equal to decision) |
+| q2 / cart_snapshot | `2026-01-01T04:00:01-08:00` | `12:00:01Z` | Late |
+
+Run from the repository root:
+
+```sh
+python3 ranking_eval_audit.py examples/point-in-time/queries.csv \
+  examples/point-in-time/candidates.csv \
+  --features examples/point-in-time/boundary-features.csv --k 1 2
+```
+
+Expect the same `feature_timing` section shown above: two checked rows, two
+queries with observations, and exactly one finding for `q2` /
+`cart_snapshot` with `available_after_decision`. Equality is on time;
+only availability strictly after the decision is late.
+
+Compare normalized instants, not local clock readings or timestamp strings:
+04:00 at a -08:00 offset is 12:00 UTC, not eight hours before the decision.
+An old source event alone cannot prove that its feature data was available
+to the ranking system. As before, `q3` has no observation and is not
+certified as on time by the absence of a finding.
