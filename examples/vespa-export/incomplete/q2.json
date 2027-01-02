@@ -1,0 +1,26 @@
+{
+  "root": {
+    "id": "toplevel",
+    "relevance": 1.0,
+    "fields": {
+      "totalCount": 0
+    },
+    "coverage": {
+      "coverage": 75,
+      "documents": 3,
+      "full": false,
+      "nodes": 1,
+      "results": 1,
+      "resultsFull": 0,
+      "degraded": {
+        "timeout": true
+      }
+    },
+    "errors": [
+      {
+        "code": 12,
+        "summary": "Synthetic timeout"
+      }
+    ]
+  }
+}
