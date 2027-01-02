@@ -1,0 +1,5 @@
+query_id,item_id,relevance
+surface-q1,low-relevance,1
+surface-q1,high-relevance,2
+surface-q1,irrelevant-a,0
+surface-q1,irrelevant-b,0

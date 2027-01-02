@@ -97,8 +97,10 @@ The release checkout includes these examples, with commands to reproduce the res
 - [Diagnose an item-ID namespace mismatch](examples/id-namespace/README.md) without changing scores or ranks.
 - [See how mismatched export depth inflates candidate recall](examples/mismatched-export-depth/README.md) without changing the top-ranked hits.
 - [See how sparse judgments reverse a ranking comparison](examples/sparse-judgments/README.md) while both rankings stay fixed.
+- [See how the preferred ranking changes with the cutoff](examples/cutoff/README.md) when two surfaces show different numbers of results.
 - [Explain which queries enter graded ranking metrics](examples/graded-cohort/README.md), separating retrieval misses from queries without positive judgments.
 - [Break down judged coverage by provider group](examples/provider-group-coverage/README.md) when pooled coverage hides group-level shifts.
+- [Compare judged coverage denominators](examples/unequal-judged-coverage/README.md) when the same cutoff yields unequal numbers of hits.
 - [Convert TREC-style judgments and runs](examples/trec/README.md) and check Recall@K and nDCG by hand.
 - [Audit saved Vespa results](examples/vespa-export/README.md), preserving score-tie serving order and refusing incomplete responses.
 - [Audit late features and missing observations](examples/point-in-time/README.md) with a feature manifest.

@@ -1,0 +1,4 @@
+query_id,item_id,score
+surface-q1,irrelevant-a,0.9
+surface-q1,high-relevance,0.8
+surface-q1,low-relevance,0.7
