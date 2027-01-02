@@ -1,0 +1,4 @@
+query_id,item_id,relevance
+q-missed,target,1
+q-missed,other,0
+q-zero,other,0
