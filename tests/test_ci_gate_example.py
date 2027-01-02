@@ -45,3 +45,12 @@ class CiGateExampleTests(unittest.TestCase):
                 result = self.run_gate(report, f"{option}={value}")
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(f"{option} must be finite", result.stderr)
+
+    def test_oversized_integer_is_an_input_error(self):
+        report = self.report(GRADED / "baseline.csv")
+        report["challenger"]["mean_candidate_recall"] = 10**400
+        result = self.run_gate(report)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("challenger.mean_candidate_recall", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(result.stdout, "")

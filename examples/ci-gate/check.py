@@ -14,7 +14,11 @@ def metric(report, path):
         value = value[key]
         if value is None:
             raise ValueError(f"null metric {path}")
-    if type(value) not in (int, float) or not math.isfinite(value):
+    try:
+        valid = type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        valid = False
+    if not valid:
         raise ValueError(f"expected a finite number for {path}")
     return value
 
