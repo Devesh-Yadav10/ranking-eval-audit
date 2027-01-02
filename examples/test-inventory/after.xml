@@ -1,0 +1,1 @@
+<testsuite name="audit" tests="2"><testcase classname="test_audit.RankingAuditTests" name="test_synthetic_control" /><testcase classname="test_audit.RankingAuditTests" name="test_synthetic_replacement" /></testsuite>
