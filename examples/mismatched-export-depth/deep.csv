@@ -1,0 +1,4 @@
+query_id,item_id,score
+q1,a,0.9
+q1,x,0.8
+q1,b,0.7
