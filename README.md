@@ -94,6 +94,7 @@ The release checkout includes these examples, with commands to reproduce the res
 
 - [Resample sessions when several queries share one](examples/session-paired-evaluation/README.md) and compare per-query with per-session change.
 - [Separate retrieval gains from reranking gains](examples/retrieval-vs-rerank/README.md) with three runs on one judged cohort.
+- [Diagnose an item-ID namespace mismatch](examples/id-namespace/README.md) without changing scores or ranks.
 - [See how mismatched export depth inflates candidate recall](examples/mismatched-export-depth/README.md) without changing the top-ranked hits.
 - [See how sparse judgments reverse a ranking comparison](examples/sparse-judgments/README.md) while both rankings stay fixed.
 - [Break down judged coverage by provider group](examples/provider-group-coverage/README.md) when pooled coverage hides group-level shifts.
