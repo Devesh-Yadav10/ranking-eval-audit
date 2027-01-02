@@ -15,6 +15,8 @@ def rows(path, required, optional=()):
     """Read named CSV columns, with the input location attached to errors."""
     try:
         yield from _read_rows(path, required, optional)
+    except UnicodeDecodeError as error:
+        raise ValueError(f"{path}: expected UTF-8 CSV: {error}") from error
     except csv.Error as error:
         raise csv.Error(f"{path}: {error}") from error
 
