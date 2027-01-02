@@ -1,0 +1,5 @@
+query_id,item_id,relevance
+q1,id:demo:product::a,0
+q1,id:demo:product::b,0
+q1,id:demo:product::z,1
+q2,id:demo:product::y,0
