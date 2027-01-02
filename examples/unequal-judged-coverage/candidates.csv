@@ -1,0 +1,5 @@
+query_id,item_id,score
+q-short,p-short,0.9
+q-long,u1,0.9
+q-long,u2,0.8
+q-long,u3,0.7
